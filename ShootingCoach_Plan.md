@@ -234,3 +234,10 @@ All tables have `user_id` with RLS.
 - Make "release cleanness" the headline metric in analysis.
 - Match-simulation mode: 60 shots in 75 or 90 min, 15 min prep with unlimited sighters, 1 shot per card option.
 - Track aborted raises carefully (aborting on warning signs is good, not bad).
+
+## 16. Decisions (22 Nov 2026, later)
+
+- **Clips are never deleted automatically.** I decide when and which clips to delete, and tell Claude.
+- Built (on the test link, not yet on rmaya.vercel.app): match simulation (15 min prep + 60 shots in 75/90 min, custom 20/30/40), "Card done" lights up when the card is full (1/5/10 per card), real-video live view (WebRTC, falls back to snapshots), optional cropped recording (default off, test first), sign-in with private phone link.
+- rmaya.vercel.app only switches to a new version when I say so.
+- "Release cleanness" as the headline metric: explained, waiting for my decision.
