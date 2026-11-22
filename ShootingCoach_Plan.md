@@ -241,3 +241,4 @@ All tables have `user_id` with RLS.
 - Built (on the test link, not yet on rmaya.vercel.app): match simulation (15 min prep + 60 shots in 75/90 min, custom 20/30/40), "Card done" lights up when the card is full (1/5/10 per card), real-video live view (WebRTC, falls back to snapshots), optional cropped recording (default off, test first), sign-in with private phone link.
 - rmaya.vercel.app only switches to a new version when I say so.
 - **Release cleanness is the headline metric (decided).** Built in `analysis/analyze.py`, results go to the `raise_metrics` table. See `analysis/README.md`.
+- **Locked to my account (22 Nov 2026):** only my signed-in account can upload to storage or use the phone-link channels (restrictive policies on `storage.objects` and `realtime.messages`). Anonymous uploads are refused. Clips stay readable by their exact long link (needed for analysis).
