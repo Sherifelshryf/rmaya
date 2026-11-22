@@ -18,7 +18,11 @@ I want an app that:
 - lets me mark where each shot landed on the card,
 - links the two so Claude can coach me from real data.
 
-I train Sunday, Tuesday and Thursday (sometimes I skip). Usually **5 shots per card**, sometimes more.
+I train Sunday, Tuesday and Thursday (sometimes I skip), always at the club (the pistol stays there). A session is **20–50 shots**, usually **5 shots per card**. I also dry-fire at the club.
+
+**The core problem the app must explain:** sometimes the sight picture looks perfect at the shot, but the card shows an 8 or 9 (left, up, down, any direction). The main question for the data is: *what happened on the shots that looked perfect but weren't?*
+
+I have a coach. I review my data first, then decide what to show them.
 
 ## 2. Devices and constraints
 
@@ -115,6 +119,18 @@ Also supported: **dry-fire sessions** (no card).
 - **Raw trace** stored for every raise, so metrics can be recomputed.
 - Results must be honest about frame rate and measurement noise.
 
+**Explaining "looked perfect, landed 8/9" shots** (hypotheses, to be tested with data and discussed with the coach):
+
+| What the data shows on those shots | Points to |
+|---|---|
+| Pistol moved in the last ~300 ms or at the break | Anticipation / trigger / flinch the eye didn't register |
+| Pistol steady, but the whole hold sat away from my usual hold | Sight alignment or sight-picture error the eye accepted |
+| Pistol steady and centred, shot still off | Pellet / equipment (or measurement noise) |
+| Mostly on long holds | Eye fatigue: the picture "looks perfect" but isn't |
+| Mostly late in the session or near the end of the cylinder | Fatigue, or air pressure dropping |
+
+To place a shot relative to where the pistol pointed, the analysis learns the mapping from pistol angle to hole position over many shots (the camera must stay in the same place during a session).
+
 ## 9. Target marking and scoring (S24)
 
 - 10 ring **11.5 mm**, each ring adds **16 mm** in diameter (1 ring 155.5 mm). Black **59.5 mm**. Inner ten **5.0 mm**. Pellet **4.5 mm**.
@@ -130,8 +146,8 @@ Also supported: **dry-fire sessions** (no card).
 
 All tables have `user_id` with RLS.
 
-- **sessions** – id, started_at, location, type (live / dry-fire), notes, settings (raise zone, sound threshold, camera setup).
-- **raises** – id, session_id, index, started_at, settled_at, shot_at, ended_at, app_guess, confirmed, is_shot, raise_s, hold_s, wobble_mm, wobble_dir_deg, preshot_move_mm, preshot_dir_deg, follow_through_mm, track_quality, extra_metrics (jsonb), trace (jsonb), clip_path (nullable), analysed_at.
+- **sessions** – id, started_at, location, type (live / dry-fire), notes, settings (raise zone, sound threshold, camera setup), pellet (brand / lot), shots_since_fill at start.
+- **raises** – id, session_id, index, started_at, settled_at, shot_at, ended_at, app_guess, confirmed, is_shot, call (perfect / direction / unsure / none), call_dir_deg (nullable), raise_s, hold_s, wobble_mm, wobble_dir_deg, preshot_move_mm, preshot_dir_deg, follow_through_mm, track_quality, extra_metrics (jsonb), trace (jsonb), clip_path (nullable), analysed_at.
 - **cards** – id, session_id, index, photo_path, calibration (jsonb).
 - **holes** – id, card_id, raise_id (nullable), order, unsure, x_mm, y_mm, score, decimal_score, is_x.
 - **coach_notes** – id, created_at, session_id (nullable), note.
@@ -166,7 +182,9 @@ All tables have `user_id` with RLS.
 
 ## 14. Proposed ideas (not decided)
 
-- **Shot calling.** After each shot, one tap on a small target diagram on the S24 marks where I *think* the shot went. That tap also means "Shot", so it replaces the Shot button. Call vs. actual hole is a direct flinch test: if I called a 10 and it landed low-left, something happened at release that I didn't see.
+- **Simple shot calling (strongly recommended).** I don't usually call shots precisely, so keep it minimal: after each shot, one tap on the S24: **"Looked perfect"**, a **direction** (8 arrows) if I noticed one, or **"Not sure"**. The tap also means "Shot". This marks exactly the shots the core problem is about (section 1).
+- **Shots since cylinder fill** and **pellet lot** recorded per session, to rule out pressure drop and ammunition.
+- **Share with coach** later: a read-only report page or export, only after I've reviewed the data.
 - **Dry-fire vs. live-fire comparison.** If pre-shot movement appears in live fire but not in dry fire, that points to anticipation of the shot.
 - **Quick session context**: 3 taps before (sleep, energy, caffeine/stress) and 1 after (how it felt).
 - **Heart rate** from a smartwatch at the moment of each shot (if I wear one).
