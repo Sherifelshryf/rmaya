@@ -57,7 +57,7 @@ I have a coach. I review my data first, then decide what to show them.
 - Lost by this choice: why the pistol moved (body sway vs. shoulder vs. wrist). Optional fix later in section 14.
 - Practical:
   - normal tripod at shoulder height; a **side arm / boom** keeps the legs out of my feet area,
-  - **tape marks** on the floor for the tripod position,
+  - I **bring the tripod each session**, so: **tape marks** on the floor for its position, tape on the leg extensions for height, and the ghost overlay (section 5) for fine alignment,
   - screen **black while recording** (no glow in my peripheral vision),
   - **focus and exposure locked** so it doesn't refocus mid-hold,
   - portrait may be better if the pistol leaves the top of the frame when I raise above the target.
@@ -86,7 +86,14 @@ I want to see the iPhone 11's camera feed on the S24 while I stand in my stance,
    - stops at shot + ~1.5 s, OR when the pistol leaves the zone (aborted), OR after a ~30 s timeout,
    - guesses shot / no shot from sound + motion,
    - saves **one clip per raise** and uploads it.
-4. On the S24, a card appears per raise with big **Shot / No shot** buttons. No tap → the app's guess is kept.
+4. **Shot calling on the S24 – decided.** The S24 lies on the bench in front of me; I tap it with my **left hand** while the pistol stays gripped in my right (I keep the same grip for 10–20 shots and don't put the pistol down between shots).
+   - After each raise, big buttons: **"Looked perfect"**, a **direction** (8 arrows) if I noticed one, **"Not sure"**, and **"No shot"**. Any call also means "Shot".
+   - Call **before** seeing where the shot went, so the call is honest.
+   - No tap → the app's shot/no-shot guess is kept, call = none.
+   - The S24 screen **goes dark while I'm raised** (the camera phone tells it) and lights up after the shot, so it doesn't distract during the hold.
+   - Buttons sized and placed for the left hand.
+   - One-tap **"Refilled"** button (rarely used) so the app counts shots since the last cylinder fill automatically.
+   - The camera trigger zone sits at hold height, so loading a pellet at bench height doesn't start a recording.
 5. On **"Card done"** (default after 5 shots, configurable): photo of the card, marking (section 9).
 6. **After the session, Claude Code analyses the clips** (section 7), writes the metrics to Supabase and deletes the clips.
 7. In a normal Claude chat: *"analyze today's session"*.
@@ -150,6 +157,7 @@ All tables have `user_id` with RLS.
 - **raises** – id, session_id, index, started_at, settled_at, shot_at, ended_at, app_guess, confirmed, is_shot, call (perfect / direction / unsure / none), call_dir_deg (nullable), raise_s, hold_s, wobble_mm, wobble_dir_deg, preshot_move_mm, preshot_dir_deg, follow_through_mm, track_quality, extra_metrics (jsonb), trace (jsonb), clip_path (nullable), analysed_at.
 - **cards** – id, session_id, index, photo_path, calibration (jsonb).
 - **holes** – id, card_id, raise_id (nullable), order, unsure, x_mm, y_mm, score, decimal_score, is_x.
+- **events** – id, session_id, at, type (refill / regrip / note), detail. Used to compute shots since fill and shots since regrip.
 - **coach_notes** – id, created_at, session_id (nullable), note.
 - **Views:** `shots` (one row per shot: metrics + hole + score) and `session_summary`.
 - `COMMENT ON COLUMN` everywhere, with units.
@@ -182,8 +190,8 @@ All tables have `user_id` with RLS.
 
 ## 14. Proposed ideas (not decided)
 
-- **Simple shot calling (strongly recommended).** I don't usually call shots precisely, so keep it minimal: after each shot, one tap on the S24: **"Looked perfect"**, a **direction** (8 arrows) if I noticed one, or **"Not sure"**. The tap also means "Shot". This marks exactly the shots the core problem is about (section 1).
-- **Shots since cylinder fill** and **pellet lot** recorded per session, to rule out pressure drop and ammunition.
+- **Grip blocks.** I keep one grip for 10–20 shots. The shoulder camera sees my hand, so Claude Code may detect regrips automatically (no tap). Then check: do flyers or a drifting group appear late in a grip block (hand fatigue, grip pressure creeping) or right after a regrip?
+- **Pellet lot** recorded per session (shots since fill comes from the "Refilled" button). Cylinder: in matches I refill after ~50 shots; in training (20–50 shots) I usually don't refill during the session.
 - **Share with coach** later: a read-only report page or export, only after I've reviewed the data.
 - **Dry-fire vs. live-fire comparison.** If pre-shot movement appears in live fire but not in dry fire, that points to anticipation of the shot.
 - **Quick session context**: 3 taps before (sleep, energy, caffeine/stress) and 1 after (how it felt).
@@ -191,7 +199,7 @@ All tables have `user_id` with RLS.
   - **Heart rate per shot:** a heart-rate broadcast app on the watch sends live HR over Bluetooth; the S24 web app reads it (Web Bluetooth) and stores bpm with timestamps. Test first whether it works.
   - Beat-by-beat timing vs. the shot would need a native Wear OS app (Samsung Health Sensor SDK) and is less reliable (wrist pulse lags the heart). Only if bpm per shot proves useful.
   - The camera trace may show the pulse in the pistol itself; the watch can confirm it.
-  - Possible: **silent haptic hold-timer** on the wrist (off by default), and quick "Looked perfect / Not sure" buttons on the watch via phone notifications (needs testing).
+  - **Passive only:** I wear it but never touch it during shooting. No watch buttons, no watch interaction. At most, the broadcast is started once during setup.
   - Sleep/stress from the watch as session context: later; web apps can't read Samsung Health directly.
 - **Second camera**: the spare iPhone 6s on the table behind me, wide view, for body sway and posture.
 - **Clip review** on the S24 with the pistol trace drawn over the video.
