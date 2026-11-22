@@ -242,3 +242,10 @@ All tables have `user_id` with RLS.
 - rmaya.vercel.app only switches to a new version when I say so.
 - **Release cleanness is the headline metric (decided).** Built in `analysis/analyze.py`, results go to the `raise_metrics` table. See `analysis/README.md`.
 - **Locked to my account (22 Nov 2026):** only my signed-in account can upload to storage or use the phone-link channels (restrictive policies on `storage.objects` and `realtime.messages`). Anonymous uploads are refused. Clips stay readable by their exact long link (needed for analysis).
+
+## 17. Card marking (built 22 Nov 2026)
+- After "Card photo", the photo opens full screen. The black aiming area is found automatically (green outline + scoring rings drawn on the photo); if it's off, "Fix black edge" and tap 4–6 points on the edge.
+- Tap each hole on the photo (pinch to zoom, drag to adjust). Each marker shows its decimal score.
+- Tap a marker to number it 1st–Nth, leave it "?", delete it, or add a second hole on the same spot (overlapping pellets).
+- Save uploads the photo and `card-N-marks-*.json` (hole x/y in mm, score, decimal, X, clock, order or null, plus the raises of that card). Unnumbered holes are matched to shots later by the analysis using camera data + calls.
+- Tested on a synthetic tilted card photo: black found within ~5 px, holes within ~1 mm, scores 10 10 8 8 9 = 45 as expected.

@@ -1,5 +1,6 @@
 // Control phone (S24): setup with live view, shot calls, card events, card photos.
 import { sb, $, rid, stamp, ls, makeLink, upload, keepAwake, fitStage, requireLoginBanner, ICE } from './common.js';
+import { openCardEditor } from './cardmark.js';
 
 const liveImg = $('#live');
 let liveAr = 0;
@@ -220,7 +221,7 @@ function renderRaises() {
 
 // ---------- shoot: events ----------
 $('#btnCard').onclick = () => {
-  send({ t: 'event', kind: 'card_done' }); record({ type: 'card_done' }); log('card done');
+  send({ t: 'event', kind: 'card_done' }); record({ type: 'card_done', session: cam ? cam.session : null }); log('card done');
   lastCardAt = Date.now(); ls.set('lastCardAt', lastCardAt); renderCardDue(); uploadCtlLog();
 };
 $('#btnRefill').onclick = () => { if (!confirm('Cylinder refilled?')) return; send({ t: 'event', kind: 'refill' }); record({ type: 'refill' }); log('refill'); };
@@ -236,24 +237,37 @@ $('#btnEnd').onclick = () => {
   send({ t: 'end' }); record({ type: 'end_session' }); log('session ended'); uploadCtlLog();
 };
 
-// card photo: downscale to max 3000 px, upload
+// card photo: open the marking screen on the photo, then upload photo + marked holes
+function cardTimes(sess) { return ctlLog.filter((x) => x.type === 'card_done' && x.session === sess).map((x) => Date.parse(x.at)); }
+const pendingCards = [];
+async function uploadCard(item) {
+  await upload(`${item.sess}/card-${item.card}-${item.ts}.jpg`, item.blob, 'image/jpeg');
+  await upload(`${item.sess}/card-${item.card}-marks-${item.ts}.json`, new Blob([JSON.stringify(item.marks)], { type: 'application/json' }), 'application/json');
+}
+setInterval(async () => {
+  while (pendingCards.length) {
+    try { await uploadCard(pendingCards[0]); pendingCards.shift(); log('card upload retried ✓'); } catch { break; }
+  }
+}, 15000);
 $('#photo').onchange = async (e) => {
   const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const sess = cam ? cam.session : 'unknown';
-  const card = cam ? cam.card : 0;
-  log('uploading card photo…');
-  try {
-    const img = await createImageBitmap(f);
-    const k = Math.min(1, 3000 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
-    await upload(`${sess}/card-${card}-${Date.now()}.jpg`, blob, 'image/jpeg');
-    record({ type: 'card_photo', session: sess, card });
-    log('card photo uploaded ✓');
-  } catch (err) { log('card photo FAILED: ' + (err.message || err)); alert('Card photo upload failed. Take it with the normal camera as backup.'); }
   e.target.value = '';
+  if (!f) return;
+  const sess = cam ? cam.session : (raises.length ? raises[raises.length - 1].session : 'unknown');
+  const times = cardTimes(sess);
+  // the card that was just finished (if "Card done" was tapped), else the one in progress
+  const defCard = times.length ? times.length : (cam ? cam.card : 1);
+  const res = await openCardEditor(f, { card: defCard, maxOrder: perCard || 5 });
+  if (!res) return;
+  const k = res.marks.card;
+  const from = times[k - 2] || 0, to = times[k - 1] || Date.now();
+  res.marks.session = sess;
+  res.marks.raises_hint = raises.filter((r) => r.session === sess && (r.endedAt || 0) > from && (r.endedAt || 0) <= to && isShot(r)).map((r) => r.raise);
+  const item = { sess, card: k, ts: Date.now(), blob: res.blob, marks: res.marks };
+  record({ type: 'card_marked', session: sess, card: k, holes: res.marks.holes.length, total: res.marks.total });
+  log(`card ${k}: ${res.marks.holes.length} holes, total ${res.marks.total} – uploading…`);
+  try { await uploadCard(item); log(`card ${k} saved ✓`); }
+  catch (err) { pendingCards.push(item); log('card upload failed, will retry: ' + (err.message || err)); alert('Saved on this phone, upload will retry automatically. Keep this page open.'); }
 };
 
 async function uploadCtlLog() {
