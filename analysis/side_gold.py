@@ -25,7 +25,7 @@ for rid, it in items.items():
     cands = A.find_shot_audio(a, sr, astart)
     if not cands:
         rows.append({'id': rid, 'note': 'no shot sound'}); continue
-    t_shot = max(cands, key=lambda c: (c[2], c[1]))[0]
+    t_shot = max(cands, key=lambda c: (c[1], c[2]))[0]  # loudest click = own shot
     cap = cv2.VideoCapture(str(it['video']))
     W, H = int(cap.get(3)), int(cap.get(4))
     x0, y0, x1, y1 = A.roi_from_meta(meta, W, H)

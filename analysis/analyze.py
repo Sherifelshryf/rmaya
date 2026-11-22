@@ -228,7 +228,7 @@ def metrics_for(raise_id, item, av_shift=0.0):
         out['note'] = 'no shot sound found (aborted raise or quiet shot)'
         return out, tr
     # strongest, sharpest click; ties -> later one (follow-through comes after)
-    t_audio, peak_db, sharp = max(cands, key=lambda c: (c[2], c[1]))
+    t_audio, peak_db, sharp = max(cands, key=lambda c: (c[1], c[2]))  # loudest = own shot (mic is next to the shooter)
     out.update({'shot_sound_db': round(peak_db, 1), 'shot_candidates': len(cands)})
     tr = track(path, meta, t_audio - 1.2, times)
     if tr is None:
