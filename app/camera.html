@@ -2,23 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>SC Camera</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="status">
+<div class="topbar"><div class="status">
   <span id="pLink" class="pill">link: –</span>
   <span id="pMode" class="pill">off</span>
   <span id="pRaise" class="pill">raise 0</span>
   <span id="pUp" class="pill">upload: –</span>
-</div>
+</div></div>
 
 <div id="pairBox" class="panel">
   <div class="small">Pairing code (shown on the Control phone)</div>
-  <div class="row" style="margin-top:6px"><input id="code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"><button id="btnPair" style="flex:0 0 auto">Save</button></div>
+  <div class="row nowrap" style="margin-top:6px"><input id="code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"><button id="btnPair" style="flex:0 0 auto">Save</button></div>
 </div>
 
 <button id="btnStart" class="primary big">Start camera</button>

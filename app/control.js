@@ -1,5 +1,14 @@
 // Control phone (S24): setup with live view, shot calls, card events, card photos.
-import { sb, $, rid, stamp, ls, makeLink, upload, keepAwake } from './common.js';
+import { sb, $, rid, stamp, ls, makeLink, upload, keepAwake, fitStage } from './common.js';
+
+const liveImg = $('#live');
+let liveAr = 0;
+const fit = fitStage($('#stage'), () => liveAr, 0.45);
+liveImg.addEventListener('load', () => {
+  const ar = liveImg.naturalWidth / liveImg.naturalHeight;
+  if (Math.abs(ar - liveAr) > 0.01) { liveAr = ar; fit(); }
+  $('#ph').classList.add('hide');
+});
 
 let code = ls.get('ccode', '');
 if (!code) { code = rid(8); ls.set('ccode', code); }
@@ -50,7 +59,7 @@ function onMsg(m) {
   if (m.t === 'status') {
     cam = m; lastStatus = Date.now(); renderStatus();
   } else if (m.t === 'frame') {
-    $('#live').src = m.img;
+    liveImg.src = m.img;
   } else if (m.t === 'raise_start') {
     darkDismissed = false;
     $('#cur').innerHTML = `<b>Raise ${m.raise}</b> · recording…`;
@@ -111,6 +120,7 @@ for (const id of ['#sP', '#sA']) {
 }
 function setLive(on) {
   send({ t: 'live', on });
+  if (!on) { $('#ph').classList.remove('hide'); $('#ph').textContent = 'Live view is off'; }
   $('#btnLive').textContent = 'Live view: ' + (live ? 'ON' : 'OFF');
   $('#btnLive').className = live ? 'on' : '';
 }

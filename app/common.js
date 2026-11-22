@@ -85,3 +85,22 @@ export const clips = {
   all: () => tx('readonly', (s) => s.getAll()),
   del: (k) => tx('readwrite', (s) => s.delete(k)),
 };
+
+// Size a picture box so the whole camera image fits on screen (portrait or landscape),
+// keeping its exact aspect ratio so zone coordinates stay correct.
+export function fitStage(stage, getAspect, portraitFrac = 0.5) {
+  const fit = () => {
+    const ar = getAspect();
+    if (!ar || !isFinite(ar)) return;
+    const W = stage.parentElement.clientWidth;
+    const land = innerWidth > innerHeight;
+    const maxH = innerHeight * (land ? 0.8 : portraitFrac);
+    let w = W, h = W / ar;
+    if (h > maxH) { h = maxH; w = h * ar; }
+    stage.style.width = Math.round(w) + 'px';
+    stage.style.height = Math.round(h) + 'px';
+  };
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => setTimeout(fit, 300));
+  return fit;
+}

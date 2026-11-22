@@ -2,34 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>SC Control</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="status">
+<div class="topbar"><div class="status">
   <span id="pLink" class="pill">link: –</span>
   <span id="pCam" class="pill bad">camera: offline</span>
   <span id="pMode" class="pill">–</span>
   <span id="pInfo" class="pill">–</span>
 </div>
-<div class="small mono" id="sess" style="margin:6px 0"></div>
-
+<div class="small mono" id="sess" style="margin:4px 0"></div>
 <div class="tabs">
   <button id="tabSetup">Setup</button>
   <button id="tabShoot">Shoot</button>
-</div>
+</div></div>
 
 <!-- SETUP -->
 <div id="setup">
   <div class="panel">
     <div class="small">Pairing code: type this on the camera phone once</div>
-    <div class="row" style="margin-top:6px"><input id="code" type="text" readonly><button id="btnNewCode" style="flex:0 0 auto">New</button></div>
+    <div class="row nowrap" style="margin-top:6px"><input id="code" type="text" readonly><button id="btnNewCode" style="flex:0 0 auto">New</button></div>
   </div>
 
   <div class="row"><button id="btnLive">Live view: OFF</button><button id="btnNewSession">New session</button></div>
-  <div class="stage" id="stage" style="margin-top:10px;min-height:120px"><img id="live" alt=""><canvas id="ov"></canvas></div>
+  <div class="stage" id="stage" style="margin-top:10px;height:200px"><img id="live" alt=""><div class="ph" id="ph">Live view is off</div><canvas id="ov"></canvas></div>
   <div class="small">Drag on the picture to draw the raise zone (where the pistol is during the hold).</div>
 
   <h2>Presence in zone</h2>
@@ -54,31 +58,33 @@
 
 <!-- SHOOT -->
 <div id="shoot" class="hide">
-  <div class="panel" id="cur" style="font-size:18px">Waiting for first raise…</div>
+  <div class="panel cur" id="cur">Waiting for first raise…</div>
   <div class="grid3" id="grid">
-    <button data-dir="high-left">↖</button><button data-dir="high">↑</button><button data-dir="high-right">↗</button>
-    <button data-dir="left">←</button><button class="center" data-call="perfect">Looked<br>perfect</button><button data-dir="right">→</button>
-    <button data-dir="low-left">↙</button><button data-dir="low">↓</button><button data-dir="low-right">↘</button>
+    <button data-dir="high-left">↖&#xFE0E;</button><button data-dir="high">↑&#xFE0E;</button><button data-dir="high-right">↗&#xFE0E;</button>
+    <button data-dir="left">←&#xFE0E;</button><button class="center" data-call="perfect">Looked<br>perfect</button><button data-dir="right">→&#xFE0E;</button>
+    <button data-dir="low-left">↙&#xFE0E;</button><button data-dir="low">↓&#xFE0E;</button><button data-dir="low-right">↘&#xFE0E;</button>
   </div>
-  <div class="row" style="margin-top:8px">
-    <button id="btnUnsure" data-call="unsure" style="padding:18px">Not sure</button>
-    <button id="btnNoShot" data-call="no_shot" class="danger" style="padding:18px">No shot</button>
+  <div class="row callrow" style="margin-top:8px">
+    <button id="btnUnsure" data-call="unsure">Not sure</button>
+    <button id="btnNoShot" data-call="no_shot" class="danger">No shot</button>
   </div>
-
-  <h2>Raises</h2>
-  <div class="raiselist" id="raises"></div>
-
-  <div class="row" style="margin-top:14px">
+  <div class="row" style="margin-top:10px">
     <button id="btnCard">Card done</button>
     <label class="btn" style="flex:1">📷 Card photo<input id="photo" type="file" accept="image/*" capture="environment" class="hide"></label>
   </div>
-  <div class="row" style="margin-top:8px">
-    <button id="btnRefill">Refilled</button>
-    <button id="btnDarkRaise" class="on">Dark while aiming: ON</button>
-  </div>
-  <div class="row" style="margin-top:8px"><button id="btnEnd" class="danger">End session</button></div>
-  <h2>Log</h2>
-  <div class="log mono" id="log"></div>
+
+  <details class="more">
+    <summary>More: raises, refill, end session</summary>
+    <h2>Raises (tap one to change its call)</h2>
+    <div class="raiselist" id="raises"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnRefill">Refilled</button>
+      <button id="btnDarkRaise" class="on">Dark while aiming: ON</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="btnEnd" class="danger">End session</button></div>
+    <h2>Log</h2>
+    <div class="log mono" id="log"></div>
+  </details>
 </div>
 
 <div class="dark" id="dark">tap to show</div>

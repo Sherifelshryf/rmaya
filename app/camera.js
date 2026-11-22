@@ -1,8 +1,11 @@
 // Camera phone (iPhone 11): detects raises in the zone, records one clip per raise,
 // guesses the shot from sound, stores clips locally and uploads them.
-import { CFG, sb, $, pad3, rid, stamp, ls, makeLink, upload, keepAwake, clips } from './common.js';
+import { CFG, sb, $, pad3, rid, stamp, ls, makeLink, upload, keepAwake, clips, fitStage } from './common.js';
 
 const video = $('#v'), ov = $('#ov'), octx = ov.getContext('2d');
+const fit = fitStage($('#stage'), () => video.videoWidth / video.videoHeight, 0.55);
+video.addEventListener('loadedmetadata', fit);
+video.addEventListener('resize', fit);  // phone rotated
 const S = {
   code: ls.get('code', ''),
   session: ls.get('session', null),
@@ -92,6 +95,8 @@ async function start() {
   keepAwake();
   $('#btnStart').classList.add('hide');
   $('#main').classList.remove('hide');
+  $('#pairBox').classList.add('hide');
+  fit();
   S.mode = 'idle';
   log(`camera ${settings.width}x${settings.height} @ ${settings.frameRate}fps, ${mime || 'NO RECORDER'}`);
   frameLoop();
