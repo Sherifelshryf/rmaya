@@ -327,6 +327,36 @@ async function uploadLoop() {
   refreshClips();
 }
 
+// Manual upload of one clip (works whether "Upload videos" is ON or OFF)
+let manualBusy = Promise.resolve();
+function uploadClip(key) {
+  manualBusy = manualBusy.then(async () => {
+    const c = await clips.get(key).catch(() => null);
+    if (!c || !sb) return;
+    const base = `${c.session}/${c.id}`;
+    try {
+      if (c.metaUp < c.metaVer) {
+        await upload(`${base}-meta-v${c.metaVer}-${Date.now()}.json`, new Blob([JSON.stringify(c.meta)], { type: 'application/json' }), 'application/json');
+        c.metaUp = c.metaVer; await clips.put(c);
+      }
+      if (!c.vidUp) {
+        log(`uploading ${c.id} (${(c.blob.size / 1e6).toFixed(1)} MB)…`);
+        const ext = c.meta.mime.includes('mp4') ? 'mp4' : 'webm';
+        await upload(`${base}.${ext}`, c.blob, c.meta.mime.split(';')[0]);
+        c.vidUp = true; await clips.put(c);
+        log(`uploaded ${c.id} ✓`);
+      }
+    } catch (e) { log(`upload of ${c.id} failed: ${e.message || e}`); }
+    refreshClips();
+  });
+  return manualBusy;
+}
+async function uploadAllNow() {
+  const all = (await clips.all()).filter((c) => !c.vidUp).sort((a, b) => a.created - b.created);
+  log(`uploading ${all.length} clips…`);
+  for (const c of all) await uploadClip(c.key);
+}
+
 async function uploadSessionLog(tag) {
   if (!sb) return;
   try {
@@ -335,21 +365,35 @@ async function uploadSessionLog(tag) {
 }
 
 // ---------- clips list ----------
-let pendingCount = 0;
+let pendingCount = 0, onPhone = 0, clipStates = [];
 async function refreshClips() {
   const all = (await clips.all().catch(() => [])).sort((a, b) => b.created - a.created);
   pendingCount = all.filter((c) => (!c.vidUp && S.upload) || c.metaUp < c.metaVer).length;
+  onPhone = all.filter((c) => !c.vidUp).length;
+  clipStates = all.slice(0, 40).map((c) => ({ s: c.session, r: c.meta.raise, up: !!c.vidUp, mb: +(c.blob.size / 1e6).toFixed(1) }));
   const mb = all.reduce((s, c) => s + (c.blob ? c.blob.size : 0), 0) / 1e6;
-  $('#clipSum').textContent = `${all.length} clips, ${mb.toFixed(0)} MB on phone, ${pendingCount} waiting to upload`;
+  $('#clipSum').textContent = `${all.length} clips, ${mb.toFixed(0)} MB on phone, ${onPhone} not uploaded`;
   $('#pUp').textContent = sb ? `upload: ${pendingCount} waiting` : 'upload: no backend';
   const list = $('#clipList'); list.innerHTML = '';
   for (const c of all.slice(0, 12)) {
     const d = document.createElement('div');
     const call = c.meta.call ? (c.meta.call.call + (c.meta.call.dir ? ' ' + c.meta.call.dir : '')) : '–';
-    d.innerHTML = `<span>${c.session === S.session ? '' : '(old) '}${c.id} · ${(c.meta.duration_ms / 1000).toFixed(1)} s · ${c.meta.app_guess} · call: ${call}</span><span>${c.vidUp ? '☁️' : '📱'} ▶</span>`;
-    d.onclick = () => play(c);
+    d.innerHTML = `<span>${c.session === S.session ? '' : '(old) '}${c.id} · ${(c.meta.duration_ms / 1000).toFixed(1)} s · ${(c.blob.size / 1e6).toFixed(1)} MB · call: ${call}</span>
+      <span class="clipBtns"><button data-a="play">▶</button>${c.vidUp ? '<span title="uploaded">☁️</span>' : '<button data-a="up">☁️ Upload</button>'}<button data-a="save">⤴</button></span>`;
+    d.querySelector('[data-a=play]').onclick = () => play(c);
+    const ub = d.querySelector('[data-a=up]');
+    if (ub) ub.onclick = () => { ub.disabled = true; ub.textContent = '…'; uploadClip(c.key); };
+    d.querySelector('[data-a=save]').onclick = () => saveClip(c);
     list.appendChild(d);
   }
+}
+async function saveClip(c) {
+  const name = `${c.session}_${c.id}.${c.meta.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  const file = new File([c.blob], name, { type: c.meta.mime.split(';')[0] });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
 }
 function play(c) {
   const p = $('#player');
@@ -379,7 +423,7 @@ $('#btnRec').onclick = () => manualRec(S.mode !== 'rec');
 function setDark(on) { $('#dark').classList.toggle('show', on); }
 $('#btnDark').onclick = () => setDark(true);
 $('#dark').onclick = () => setDark(false);
-function setUpload(on) { S.upload = on; ls.set('upload', on); $('#btnUpload').textContent = 'Upload videos: ' + (on ? 'ON' : 'OFF'); $('#btnUpload').className = on ? 'on' : ''; refreshClips(); }
+function setUpload(on) { S.upload = on; ls.set('upload', on); $('#btnUpload').textContent = 'Auto-upload: ' + (on ? 'ON' : 'OFF'); $('#btnUpload').className = on ? 'on' : ''; refreshClips(); }
 $('#btnUpload').onclick = () => setUpload(!S.upload);
 setUpload(S.upload);
 
@@ -402,6 +446,8 @@ function onMsg(m) {
     case 'dark': setDark(!!m.on); break;
     case 'live': S.live = !!m.on; break;
     case 'upload': setUpload(!!m.on); break;
+    case 'upload_clip': clips.all().then((all) => { const c = all.find((x) => x.session === m.session && x.meta.raise === m.raise); if (c) uploadClip(c.key); }); break;
+    case 'upload_all': uploadAllNow(); break;
     case 'call': applyCall(m); break;
     case 'phase': S.phase = m.phase || 'free'; log('phase: ' + S.phase); break;
     case 'crop': setCrop(!!m.on); break;
@@ -426,7 +472,7 @@ function sendStatus() {
     t: 'status', session: S.session, mode: S.mode, raise: S.raise, card: S.card,
     recS: S.mode === 'rec' && R ? +((performance.now() - R.t0) / 1000).toFixed(1) : 0,
     p: +cur.p.toFixed(1), a: +cur.a.toFixed(1), presOn: S.presOn, audThr: S.audThr, zone: S.zone,
-    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live, crop: S.crop, phase: S.phase, needBg,
+    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live, crop: S.crop, phase: S.phase, needBg, onPhone, clips: clipStates,
     cam: settings.width ? `${settings.width}x${settings.height}@${Math.round(settings.frameRate || 0)}` : 'off',
   });
 }
@@ -479,3 +525,5 @@ async function startRtc() {
   } catch (e) { log('video link failed: ' + e.message); }
 }
 function stopRtc() { if (rtc) { try { rtc.close(); } catch {} rtc = null; } }
+
+$('#btnUpAll').onclick = () => uploadAllNow();

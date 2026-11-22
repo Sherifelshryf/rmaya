@@ -91,3 +91,6 @@ body.matching .grid3 button { height: min(23vw, 11.5vh, 110px); }
 .cePickGrid button.used { color: var(--dim); }
 .warn { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--warn); color: var(--warn); border-radius: 10px; font-size: 14px; background: #2a1f05; }
 .warn button { padding: 6px 10px; font-size: 14px; margin-left: 4px; border-color: var(--warn); color: var(--warn); }
+.clipBtns { display: flex; gap: 6px; align-items: center; flex: 0 0 auto; }
+.clipBtns button, .upBtn { padding: 6px 10px; font-size: 14px; }
+.raiselist div { align-items: center; }

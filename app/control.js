@@ -107,18 +107,20 @@ function renderStatus() {
   if (!sliding) { $('#sP').value = s.presOn; $('#sA').value = s.audThr; }
   $('#vP').textContent = s.presOn; $('#vA').textContent = s.audThr;
   $('#btnAuto').textContent = 'Auto trigger: ' + (s.auto ? 'ON' : 'OFF'); $('#btnAuto').className = s.auto ? 'on' : '';
-  $('#btnUpload').textContent = 'Upload videos: ' + (s.upload ? 'ON' : 'OFF'); $('#btnUpload').className = s.upload ? 'on' : '';
+  $('#btnUpload').textContent = 'Auto-upload: ' + (s.upload ? 'ON' : 'OFF'); $('#btnUpload').className = s.upload ? 'on' : '';
   $('#btnRec').textContent = s.mode === 'rec' ? '■ Stop recording' : '● Manual record';
   $('#btnCrop').textContent = 'Record: ' + (s.crop ? 'crop around zone' : 'full frame'); $('#btnCrop').className = s.crop ? 'on' : '';
   drawZone(s.zone);
   renderDark();
   $('#warnBg').classList.toggle('hide', !(s.needBg && s.mode !== 'rec'));
-  const upOff = !s.upload && s.pending > 0;
+  const upOff = !s.upload && (s.onPhone || 0) > 0;
   $('#warnUp').classList.toggle('hide', !upOff);
-  if (upOff) $('#wUpTxt').textContent = `${s.pending} videos are only on the iPhone (Upload videos is OFF).`;
+  if (upOff) $('#wUpTxt').textContent = `${s.onPhone} videos are only on the iPhone.`;
+  const cs = JSON.stringify(s.clips || []);
+  if (cs !== lastClipState) { lastClipState = cs; renderRaises(); }
 }
 $('#wBg').onclick = () => { send({ t: 'bg' }); log('empty background requested'); };
-$('#wUp').onclick = () => { send({ t: 'upload', on: true }); log('uploads turned on'); };
+$('#wUp').onclick = () => { send({ t: 'upload_all' }); log('uploading all clips'); };
 
 function renderDark() {
   const aiming = cam && cam.mode === 'rec';
@@ -219,8 +221,12 @@ function renderRaises() {
   for (const r of mine.slice(0, 15)) {
     const d = document.createElement('div');
     if (selected && r.raise === selected.raise && r.session === selected.session) d.className = 'sel';
-    d.innerHTML = `<span>#${r.raise} · ${r.dur_s}s · ${r.guess === 'shot' ? 'shot?' : 'no shot?'}</span><span>${callText(r.call)}</span>`;
+    const st = cam && cam.clips ? cam.clips.find((x) => x.s === r.session && x.r === r.raise) : null;
+    d.innerHTML = `<span>#${r.raise} · ${r.dur_s}s · ${r.guess === 'shot' ? 'shot?' : 'no shot?'}</span><span>${callText(r.call)}</span>` +
+      (st ? (st.up ? '<span>☁️</span>' : `<button class="upBtn">☁️ ${st.mb} MB</button>`) : '');
     d.onclick = () => { selected = r; renderRaises(); };
+    const ub = d.querySelector('.upBtn');
+    if (ub) ub.onclick = (ev) => { ev.stopPropagation(); ub.disabled = true; ub.textContent = '…'; send({ t: 'upload_clip', session: r.session, raise: r.raise }); log(`uploading raise ${r.raise}`); };
     el.appendChild(d);
   }
 }
@@ -289,7 +295,7 @@ renderRaises();
 if (!sb) log('No backend configured.');
 
 // ---------- live view: real video (WebRTC), snapshots as fallback ----------
-var rtc = null, rtcOk = false, rtcTimer = null;  // var: used by code that runs before this line
+var rtc = null, rtcOk = false, rtcTimer = null, lastClipState = '';  // var: used by code that runs before this line
 function showVideo(on) {
   liveV.classList.toggle('hide', !on);
   liveImg.classList.toggle('hide', on);
