@@ -1,6 +1,6 @@
 // Camera phone (iPhone 11): detects raises in the zone, records one clip per raise,
 // guesses the shot from sound, stores clips locally and uploads them.
-import { CFG, sb, $, pad3, rid, stamp, ls, makeLink, upload, keepAwake, clips, fitStage } from './common.js';
+import { CFG, sb, $, pad3, rid, stamp, ls, makeLink, upload, keepAwake, clips, fitStage, requireLoginBanner, ICE } from './common.js';
 
 const video = $('#v'), ov = $('#ov'), octx = ov.getContext('2d');
 const fit = fitStage($('#stage'), () => video.videoWidth / video.videoHeight, 0.55);
@@ -14,7 +14,7 @@ const S = {
   zone: ls.get('zone', { x: 0.2, y: 0.2, w: 0.6, h: 0.5 }),
   presOn: ls.get('presOn', 14),
   audThr: ls.get('audThr', -20),
-  auto: true, upload: ls.get('upload', true), live: false,
+  auto: true, upload: ls.get('upload', true), live: false, crop: ls.get('crop', false), phase: 'free',
   mode: 'off', // off | idle | rec | stopping
 };
 if (!S.session) newSession();
@@ -55,7 +55,7 @@ function connect() {
     if (ok) sendStatus();
   });
 }
-connect();
+requireLoginBanner().then(connect);
 
 function send(m) { link && link.send(m); }
 
@@ -152,6 +152,7 @@ function frameLoop() {
         onCount = S.auto && r.p > S.presOn ? onCount + 1 : 0;
         if (onCount >= 4) startRaise('auto');
       } else if (S.mode === 'rec' && R) {
+        if (R.crop) drawCrop(R);
         const t = now - R.t0;
         R.tl.t.push(Math.round(t)); R.tl.p.push(+r.p.toFixed(2)); R.tl.m.push(+r.m.toFixed(2)); R.tl.a.push(+a.toFixed(1));
         if (a > S.audThr && now - lastShotT > 400) {
@@ -217,9 +218,20 @@ function startRaise(trigger) {
   if (!mime || S.mode !== 'idle') return;
   S.raise++; ls.set('raise', S.raise);
   onCount = 0; offMs = 0;
-  R = { idx: S.raise, trigger, t0: performance.now(), startedAt: Date.now(), shots: [], tl: { t: [], p: [], m: [], a: [] }, chunks: [], events: eventsSinceRaise };
+  R = { idx: S.raise, phase: S.phase, trigger, t0: performance.now(), startedAt: Date.now(), shots: [], tl: { t: [], p: [], m: [], a: [] }, chunks: [], events: eventsSinceRaise };
   eventsSinceRaise = [];
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: CFG.videoBitsPerSecond || 5000000, audioBitsPerSecond: 128000 });
+  let recStream = stream;
+  if (S.crop) {
+    try {
+      R.crop = cropFor(S.zone);
+      R.cc = document.createElement('canvas'); R.cc.width = R.crop.w; R.cc.height = R.crop.h;
+      R.cctx = R.cc.getContext('2d');
+      drawCrop(R);
+      R.cs = R.cc.captureStream(Math.round(settings.frameRate || 30));
+      recStream = new MediaStream([...R.cs.getVideoTracks(), ...stream.getAudioTracks()]);
+    } catch (e) { log('crop failed, recording full frame: ' + e.message); R.crop = null; recStream = stream; }
+  }
+  const rec = new MediaRecorder(recStream, { mimeType: mime, videoBitsPerSecond: CFG.videoBitsPerSecond || 5000000, audioBitsPerSecond: 128000 });
   const myR = R;
   rec.ondataavailable = (e) => { if (e.data && e.data.size) myR.chunks.push(e.data); };
   rec.onstart = () => { myR.recStartMs = Math.round(performance.now() - myR.t0); };
@@ -246,6 +258,7 @@ async function finalize(r) {
   const meta = {
     v: 1, session: S.session, raise: r.idx, id, card: S.card, trigger: r.trigger, end_reason: r.reason,
     started_at: new Date(r.startedAt).toISOString(), duration_ms: r.durMs, rec_start_offset_ms: r.recStartMs ?? null,
+    phase: r.phase, crop: r.crop || null,
     mime, bytes: blob.size, video: settings, zone: S.zone, thresholds: { presOn: S.presOn, presOff: S.presOn * 0.6, audThr: S.audThr },
     app_guess: guess, shots: r.shots, call: pendingCalls[r.idx] || null, events_before: r.events,
     timeline: r.tl, device: navigator.userAgent,
@@ -254,7 +267,8 @@ async function finalize(r) {
   try {
     await clips.put({ key: `${S.session}/${id}`, session: S.session, id, blob, meta, metaVer: 1, metaUp: 0, vidUp: false, created: Date.now() });
   } catch (e) { log('SAVE FAILED: ' + e.message); }
-  send({ t: 'raise_end', raise: r.idx, session: S.session, dur_s: +(r.durMs / 1000).toFixed(1), guess, nshots: r.shots.length, reason: r.reason });
+  if (r.cs) r.cs.getTracks().forEach((t) => t.stop());
+  send({ t: 'raise_end', raise: r.idx, phase: r.phase, session: S.session, dur_s: +(r.durMs / 1000).toFixed(1), guess, nshots: r.shots.length, reason: r.reason });
   log(`raise ${r.idx} saved: ${(r.durMs / 1000).toFixed(1)} s, ${(blob.size / 1e6).toFixed(1)} MB, guess ${guess}`);
   R = null; recorder = null;
   S.mode = 'idle';
@@ -380,6 +394,12 @@ function onMsg(m) {
     case 'live': S.live = !!m.on; break;
     case 'upload': setUpload(!!m.on); break;
     case 'call': applyCall(m); break;
+    case 'phase': S.phase = m.phase || 'free'; log('phase: ' + S.phase); break;
+    case 'crop': setCrop(!!m.on); break;
+    case 'rtc_req': startRtc(); break;
+    case 'rtc_answer': if (rtc) rtc.setRemoteDescription(m.sdp).catch((e) => log('rtc answer: ' + e.message)); break;
+    case 'rtc_ice': if (rtc && m.c) rtc.addIceCandidate(m.c).catch(() => {}); break;
+    case 'rtc_stop': stopRtc(); break;
     case 'event': {
       const ev = { kind: m.kind, at: new Date().toISOString(), card: S.card };
       eventsSinceRaise.push(ev);
@@ -397,7 +417,7 @@ function sendStatus() {
     t: 'status', session: S.session, mode: S.mode, raise: S.raise, card: S.card,
     recS: S.mode === 'rec' && R ? +((performance.now() - R.t0) / 1000).toFixed(1) : 0,
     p: +cur.p.toFixed(1), a: +cur.a.toFixed(1), presOn: S.presOn, audThr: S.audThr, zone: S.zone,
-    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live,
+    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live, crop: S.crop, phase: S.phase,
     cam: settings.width ? `${settings.width}x${settings.height}@${Math.round(settings.frameRate || 0)}` : 'off',
   });
 }
@@ -412,3 +432,41 @@ function sendFrame() {
 }
 
 $('#info').textContent = sb ? '' : 'No backend configured: recording works, linking/upload disabled.';
+
+// ---------- crop recording (optional): record only the area around the raise zone ----------
+function cropFor(z) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  let x = (z.x - z.w * 0.6) * vw, y = (z.y - z.h * 0.6) * vh, w = z.w * 2.2 * vw, h = z.h * 2.2 * vh;
+  x = Math.max(0, x); y = Math.max(0, y);
+  w = Math.min(vw - x, w); h = Math.min(vh - y, h);
+  return { x: Math.round(x), y: Math.round(y), w: Math.floor(w / 2) * 2, h: Math.floor(h / 2) * 2 };
+}
+function drawCrop(r) { const c = r.crop; r.cctx.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h); }
+function setCrop(on) {
+  S.crop = on; ls.set('crop', on);
+  $('#btnCrop').textContent = 'Record: ' + (on ? 'crop around zone' : 'full frame');
+  $('#btnCrop').className = on ? 'on' : '';
+}
+$('#btnCrop').onclick = () => setCrop(!S.crop);
+setCrop(S.crop);
+
+// ---------- real video live view to the control phone (WebRTC) ----------
+let rtc = null;
+async function startRtc() {
+  stopRtc();
+  if (!stream) return;
+  try {
+    rtc = new RTCPeerConnection({ iceServers: ICE });
+    const vt = stream.getVideoTracks()[0];
+    const ms = new MediaStream([vt]);
+    try {
+      rtc.addTransceiver(vt, { direction: 'sendonly', streams: [ms], sendEncodings: [{ maxBitrate: 1200000, maxFramerate: 30, scaleResolutionDownBy: Math.max(1, Math.min(video.videoWidth, video.videoHeight) / 540) }] });
+    } catch { rtc.addTrack(vt, ms); }
+    rtc.onicecandidate = (e) => { if (e.candidate) send({ t: 'rtc_ice', c: e.candidate.toJSON() }); };
+    rtc.onconnectionstatechange = () => log('video link: ' + rtc.connectionState);
+    const offer = await rtc.createOffer();
+    await rtc.setLocalDescription(offer);
+    send({ t: 'rtc_offer', sdp: rtc.localDescription.toJSON() });
+  } catch (e) { log('video link failed: ' + e.message); }
+}
+function stopRtc() { if (rtc) { try { rtc.close(); } catch {} rtc = null; } }

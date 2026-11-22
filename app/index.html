@@ -14,8 +14,21 @@
 </head>
 <body>
 <h1>Shooting Coach <span class="small">test build</span></h1>
-<p class="small">Open this page on both phones and pick a role.</p>
+<div class="panel" id="authBox">
+  <div id="authOut">
+    <div class="small">Sign in once on each phone (same account on both).</div>
+    <input id="email" type="text" inputmode="email" autocomplete="username" placeholder="email" style="margin-top:8px;letter-spacing:0;font-size:17px">
+    <input id="pass" type="password" autocomplete="current-password" placeholder="password" style="margin-top:8px;width:100%;padding:12px;font-size:17px;border-radius:10px;border:1px solid var(--line);background:#0a0c0f;color:var(--text)">
+    <div class="row" style="margin-top:8px"><button id="btnIn" class="primary">Sign in</button><button id="btnUp">Create account</button></div>
+  </div>
+  <div id="authIn" class="hide"><div class="row"><span>Signed in as <b id="who"></b></span><button id="btnOut" style="flex:0 0 auto">Sign out</button></div></div>
+  <div class="small" id="authMsg" style="margin-top:6px"></div>
+</div>
+<p class="small">Pick this phone's role:</p>
 <a class="btn big" href="camera.html" style="display:block;margin:10px 0;padding:26px;font-size:22px">📷 Camera<br><span class="small">iPhone 11, on the tripod</span></a>
 <a class="btn big" href="control.html" style="display:block;margin:10px 0;padding:26px;font-size:22px">🎯 Control<br><span class="small">S24, on the bench</span></a>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script type="module" src="index.js"></script>
 </body>
 </html>

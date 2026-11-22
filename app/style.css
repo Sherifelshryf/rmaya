@@ -63,3 +63,13 @@ details.more > summary::-webkit-details-marker { display: none; }
 .log { max-height: 140px; overflow: auto; font-size: 12px; color: var(--dim); white-space: pre-wrap; }
 .row.nowrap { flex-wrap: nowrap; }
 .row.nowrap input { flex: 1 1 auto; min-width: 0; }
+.clock { font: 700 34px/1 ui-monospace, Menlo, monospace; text-align: center; }
+.matchbar.warn .clock { color: var(--warn); }
+.matchbar.over .clock { color: var(--bad); }
+select { appearance: none; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+button.due { border-color: var(--warn); color: var(--warn); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { background: #3a2a05; } }
+body.matching #sess { display: none; }
+body.matching .grid3 button { height: min(23vw, 11.5vh, 110px); }
+.matchbar { padding: 8px 12px; margin: 6px 0; }
+.matchbar .clock { font-size: 30px; }

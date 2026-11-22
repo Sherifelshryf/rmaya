@@ -33,7 +33,7 @@
   </div>
 
   <div class="row"><button id="btnLive">Live view: OFF</button><button id="btnNewSession">New session</button></div>
-  <div class="stage" id="stage" style="margin-top:10px;height:200px"><img id="live" alt=""><div class="ph" id="ph">Live view is off</div><canvas id="ov"></canvas></div>
+  <div class="stage" id="stage" style="margin-top:10px;height:200px"><img id="live" alt=""><video id="liveV" class="hide" playsinline muted autoplay></video><div class="ph" id="ph">Live view is off</div><canvas id="ov"></canvas></div>
   <div class="small">Drag on the picture to draw the raise zone (where the pistol is during the hold).</div>
 
   <h2>Presence in zone</h2>
@@ -53,11 +53,20 @@
   </div>
   <div class="row" style="margin-top:8px">
     <button id="btnUpload">Upload videos</button>
+    <button id="btnCrop">Record: full frame</button>
   </div>
 </div>
 
 <!-- SHOOT -->
 <div id="shoot" class="hide">
+  <div class="panel matchbar hide" id="matchBar">
+    <div class="row" style="align-items:baseline">
+      <span id="mPhase" class="pill">PREP</span>
+      <span id="mClock" class="clock">15:00</span>
+      <span id="mShots" style="text-align:right">0 / 60</span>
+    </div>
+    <div class="small" id="mHint"></div>
+  </div>
   <div class="panel cur" id="cur">Waiting for first raise…</div>
   <div class="grid3" id="grid">
     <button data-dir="high-left">↖&#xFE0E;</button><button data-dir="high">↑&#xFE0E;</button><button data-dir="high-right">↗&#xFE0E;</button>
@@ -75,6 +84,19 @@
 
   <details class="more">
     <summary>More: raises, refill, end session</summary>
+    <h2>Match simulation</h2>
+    <div class="row">
+      <select id="mN"><option>20</option><option>30</option><option>40</option><option selected>60</option></select>
+      <select id="mT"><option value="75">Electronic (75 s/shot)</option><option value="90">Paper (90 s/shot)</option></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="mStart" class="primary">Start: 15 min prep</button>
+      <button id="mGo">Start match now</button>
+      <button id="mStop" class="danger">Stop</button>
+    </div>
+    <div class="small">ISSF 10m: 60 shots in 75 min (electronic) or 90 min (paper), after 15 min preparation with unlimited sighters.</div>
+    <h2>Shots per card</h2>
+    <div class="row"><select id="perCard"><option>1</option><option selected>5</option><option>10</option></select><span class="small">"Card done" lights up when the card is full</span></div>
     <h2>Raises (tap one to change its call)</h2>
     <div class="raiselist" id="raises"></div>
     <div class="row" style="margin-top:10px">

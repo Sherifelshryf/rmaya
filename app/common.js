@@ -2,7 +2,7 @@
 export const CFG = window.SC_CONFIG || {};
 export const sb = CFG.url && CFG.key && window.supabase
   ? window.supabase.createClient(CFG.url, CFG.key, {
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sc-auth' },
       realtime: { params: { eventsPerSecond: 30 } },
     })
   : null;
@@ -26,21 +26,50 @@ export const ls = {
   set(k, v) { try { localStorage.setItem('sc_' + k, JSON.stringify(v)); } catch {} },
 };
 
+// Who is signed in (null if nobody).
+export async function getUser() {
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.user : null;
+}
+
+// Show a red banner with a sign-in link when login is required but nobody is signed in.
+export async function requireLoginBanner() {
+  if (!sb || !CFG.requireLogin) return true;
+  const u = await getUser();
+  if (u) return true;
+  const b = document.createElement('a');
+  b.href = 'index.html';
+  b.className = 'panel';
+  b.style.cssText = 'display:block;border-color:#ff5a5a;color:#ff5a5a;text-decoration:none;font-weight:600';
+  b.textContent = 'Not signed in: linking and uploads are off. Tap here to sign in.';
+  document.body.insertBefore(b, document.body.children[1] || null);
+  return false;
+}
+
 // Realtime link: both phones join the same broadcast channel named after the pairing code.
+// With login required, the channel is private (only your signed-in account can use it).
 export function makeLink(code, onMsg, onState) {
   if (!sb) { onState('no-backend'); return { send() {}, ok: () => false }; }
-  let ok = false;
-  const ch = sb.channel('sc-' + code, { config: { broadcast: { self: false, ack: false } } });
-  ch.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
-  ch.subscribe((status) => {
-    ok = status === 'SUBSCRIBED';
-    onState(status);
-  });
+  let ok = false, ch = null;
+  (async () => {
+    const priv = !!CFG.requireLogin;
+    if (priv) {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { onState('NOT SIGNED IN'); return; }
+      sb.realtime.setAuth(data.session.access_token);
+    }
+    ch = sb.channel('sc-' + code, { config: { private: priv, broadcast: { self: false, ack: false } } });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
+    ch.subscribe((status) => { ok = status === 'SUBSCRIBED'; onState(status); });
+  })();
   return {
-    send(msg) { if (ok) ch.send({ type: 'broadcast', event: 'm', payload: msg }).catch(() => {}); },
+    send(msg) { if (ok && ch) ch.send({ type: 'broadcast', event: 'm', payload: msg }).catch(() => {}); },
     ok: () => ok,
   };
 }
+
+export const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
 export async function upload(path, blob, type) {
   if (!sb) throw new Error('no backend');
