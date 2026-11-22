@@ -187,7 +187,12 @@ All tables have `user_id` with RLS.
 - **Share with coach** later: a read-only report page or export, only after I've reviewed the data.
 - **Dry-fire vs. live-fire comparison.** If pre-shot movement appears in live fire but not in dry fire, that points to anticipation of the shot.
 - **Quick session context**: 3 taps before (sleep, energy, caffeine/stress) and 1 after (how it felt).
-- **Heart rate** from a smartwatch at the moment of each shot (if I wear one).
+- **Galaxy Watch 8** (connected to the S24). Worn on the **left wrist only** (nothing on the shooting arm).
+  - **Heart rate per shot:** a heart-rate broadcast app on the watch sends live HR over Bluetooth; the S24 web app reads it (Web Bluetooth) and stores bpm with timestamps. Test first whether it works.
+  - Beat-by-beat timing vs. the shot would need a native Wear OS app (Samsung Health Sensor SDK) and is less reliable (wrist pulse lags the heart). Only if bpm per shot proves useful.
+  - The camera trace may show the pulse in the pistol itself; the watch can confirm it.
+  - Possible: **silent haptic hold-timer** on the wrist (off by default), and quick "Looked perfect / Not sure" buttons on the watch via phone notifications (needs testing).
+  - Sleep/stress from the watch as session context: later; web apps can't read Samsung Health directly.
 - **Second camera**: the spare iPhone 6s on the table behind me, wide view, for body sway and posture.
 - **Clip review** on the S24 with the pistol trace drawn over the video.
 - **Auto hole detection** on the card photo by Claude Code, with me only confirming.
