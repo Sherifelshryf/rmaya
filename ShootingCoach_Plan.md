@@ -22,6 +22,10 @@ I train Sunday, Tuesday and Thursday (sometimes I skip), always at the club (the
 
 **The core problem the app must explain:** sometimes the sight picture looks perfect at the shot, but the card shows an 8 or 9 (left, up, down, any direction). The main question for the data is: *what happened on the shots that looked perfect but weren't?*
 
+The "looked perfect but 8/9" shots feel **random**, not tied to early or late in a session.
+
+Equipment: **Steyr LP10** (gold air cylinder, black barrel shroud, silver rear section, wooden Steyr grip), **RWS R10 Match** flat-head pellets. No spotting scope or monitor: the target only comes back on the carrier, so calls are made before I see the result. Between shots the pistol is on the bench or held down at my side, usually still gripped.
+
 I have a coach. I review my data first, then decide what to show them.
 
 ## 2. Devices and constraints
@@ -191,7 +195,8 @@ All tables have `user_id` with RLS.
 ## 14. Proposed ideas (not decided)
 
 - **Grip blocks.** I keep one grip for 10–20 shots. The shoulder camera sees my hand, so Claude Code may detect regrips automatically (no tap). Then check: do flyers or a drifting group appear late in a grip block (hand fatigue, grip pressure creeping) or right after a regrip?
-- **Pellet lot** recorded per session (shots since fill comes from the "Refilled" button). Cylinder: in matches I refill after ~50 shots; in training (20–50 shots) I usually don't refill during the session.
+- **Rested group test (no app needed).** Shoot 10–20 R10 pellets with the pistol supported (two hands, rested on a sandbag or bag on the bench). If "random" 8/9 flyers still appear when the hold is supported, suspect pellets/equipment; if the rested group is tight, the cause is in the hold or release. Repeat with pellets taken straight from the tin vs. from the match box (damaged skirts cause random flyers).
+- **Pellet details** recorded per session: R10 Match weight (pistol 7.0 gr / rifle 8.2 gr), head size (e.g. 4.49 / 4.50) and lot number from the tin (shots since fill comes from the "Refilled" button). Cylinder: in matches I refill after ~50 shots; in training (20–50 shots) I usually don't refill during the session.
 - **Share with coach** later: a read-only report page or export, only after I've reviewed the data.
 - **Dry-fire vs. live-fire comparison.** If pre-shot movement appears in live fire but not in dry fire, that points to anticipation of the shot.
 - **Quick session context**: 3 taps before (sleep, energy, caffeine/stress) and 1 after (how it felt).
