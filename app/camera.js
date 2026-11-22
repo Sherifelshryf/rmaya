@@ -114,6 +114,8 @@ let bg = null, prev = null, onCount = 0, offMs = 0, lastT = 0, lastShotT = -1e9;
 // The empty-zone reference is only taken on request (camera start, or 'Set empty background'),
 // never right after drawing the zone: the shooter usually draws it with the pistol up.
 let bgRequest = true, needBg = true;
+// After a recording ends, the zone must look empty again (pistol lowered) before a new recording can start.
+let armed = true, calmMs = 0, unarmedMs = 0;
 let cur = { p: 0, m: 0, a: -100 };
 
 function measure() {
@@ -154,8 +156,20 @@ function frameLoop() {
       if (r.noBg) { /* waiting for 'Set empty background' */ }
       else if (S.mode === 'idle') {
         if (r.p < presOff) for (let i = 0; i < bg.length; i++) bg[i] = bg[i] * 0.97 + r.g[i] * 0.03;
-        onCount = S.auto && r.p > S.presOn ? onCount + 1 : 0;
-        if (onCount >= 4) startRaise('auto');
+        if (!armed) {
+          onCount = 0;
+          if (r.p < presOff) { calmMs += dt; unarmedMs = 0; if (calmMs > 400) armed = true; }
+          else {
+            calmMs = 0; unarmedMs += dt;
+            if (unarmedMs > 10000) {   // never looks empty: the reference picture is wrong
+              unarmedMs = 0; bg = null; needBg = true;
+              log('zone never looks empty: lower the pistol and set the empty background again');
+            }
+          }
+        } else {
+          onCount = S.auto && r.p > S.presOn ? onCount + 1 : 0;
+          if (onCount >= 4) startRaise('auto');
+        }
       } else if (S.mode === 'rec' && R) {
         if (R.crop) drawCrop(R);
         const t = now - R.t0;
@@ -193,6 +207,9 @@ function updateBars() {
   $('#pMode').textContent = needBg && S.mode !== 'rec' ? 'set empty background!' : S.mode === 'rec' ? '● REC ' + ((performance.now() - R.t0) / 1000).toFixed(1) + 's' : S.mode;
   $('#pMode').className = 'pill ' + (S.mode === 'rec' ? 'rec' : '');
   $('#pRaise').textContent = `raise ${S.raise} · card ${S.card}`;
+  const rec = S.mode === 'rec';
+  $('#btnStop').classList.toggle('hide', !rec);
+  $('#btnRec').textContent = rec ? '■ Stop recording' : '● Manual record';
 }
 
 // ---------- zone drawing ----------
@@ -280,6 +297,7 @@ async function finalize(r) {
   send({ t: 'raise_end', raise: r.idx, phase: r.phase, session: S.session, dur_s: +(r.durMs / 1000).toFixed(1), guess, nshots: r.shots.length, reason: r.reason });
   log(`raise ${r.idx} saved: ${(r.durMs / 1000).toFixed(1)} s, ${(blob.size / 1e6).toFixed(1)} MB, guess ${guess}`);
   R = null; recorder = null;
+  armed = false; calmMs = 0; unarmedMs = 0;
   S.mode = 'idle';
   refreshClips();
   setTimeout(uploadLoop, 500);
@@ -379,13 +397,23 @@ async function refreshClips() {
     const d = document.createElement('div');
     const call = c.meta.call ? (c.meta.call.call + (c.meta.call.dir ? ' ' + c.meta.call.dir : '')) : '–';
     d.innerHTML = `<span>${c.session === S.session ? '' : '(old) '}${c.id} · ${(c.meta.duration_ms / 1000).toFixed(1)} s · ${(c.blob.size / 1e6).toFixed(1)} MB · call: ${call}</span>
-      <span class="clipBtns"><button data-a="play">▶</button>${c.vidUp ? '<span title="uploaded">☁️</span>' : '<button data-a="up">☁️ Upload</button>'}<button data-a="save">⤴</button></span>`;
+      <span class="clipBtns"><button data-a="play">▶</button>${c.vidUp ? '<span title="uploaded">☁️</span>' : '<button data-a="up">☁️ Upload</button>'}<button data-a="save">⤴</button><button data-a="del" class="danger">🗑</button></span>`;
     d.querySelector('[data-a=play]').onclick = () => play(c);
     const ub = d.querySelector('[data-a=up]');
     if (ub) ub.onclick = () => { ub.disabled = true; ub.textContent = '…'; uploadClip(c.key); };
     d.querySelector('[data-a=save]').onclick = () => saveClip(c);
+    d.querySelector('[data-a=del]').onclick = () => {
+      if (confirm(`Delete ${c.id} from this phone?${c.vidUp ? ' (The uploaded copy stays in the cloud.)' : ' It has NOT been uploaded.'}`)) deleteClip(c.key);
+    };
     list.appendChild(d);
   }
+}
+async function deleteClip(key) {
+  const c = await clips.get(key).catch(() => null);
+  if (!c) return;
+  await clips.del(key);
+  log(`deleted ${c.id} from phone${c.vidUp ? ' (cloud copy kept)' : ''}`);
+  refreshClips();
 }
 async function saveClip(c) {
   const name = `${c.session}_${c.id}.${c.meta.mime.includes('mp4') ? 'mp4' : 'webm'}`;
@@ -448,6 +476,8 @@ function onMsg(m) {
     case 'upload': setUpload(!!m.on); break;
     case 'upload_clip': clips.all().then((all) => { const c = all.find((x) => x.session === m.session && x.meta.raise === m.raise); if (c) uploadClip(c.key); }); break;
     case 'upload_all': uploadAllNow(); break;
+    case 'stop': if (S.mode === 'rec') stopRaise('stopped'); break;
+    case 'delete_clip': clips.all().then((all) => { const c = all.find((x) => x.session === m.session && x.meta.raise === m.raise); if (c) deleteClip(c.key); }); break;
     case 'call': applyCall(m); break;
     case 'phase': S.phase = m.phase || 'free'; log('phase: ' + S.phase); break;
     case 'crop': setCrop(!!m.on); break;
@@ -527,3 +557,4 @@ async function startRtc() {
 function stopRtc() { if (rtc) { try { rtc.close(); } catch {} rtc = null; } }
 
 $('#btnUpAll').onclick = () => uploadAllNow();
+$('#btnStop').onclick = () => { if (S.mode === 'rec') stopRaise('stopped'); };

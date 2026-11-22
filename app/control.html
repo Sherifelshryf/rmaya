@@ -20,6 +20,7 @@
   <span id="pInfo" class="pill">–</span>
 </div>
 <div class="small mono" id="sess" style="margin:4px 0"></div>
+<button id="btnStopTop" class="danger hide" style="width:100%;margin:6px 0;padding:14px;background:#3a0d0d">■ Stop recording</button>
 <div id="warnBg" class="warn hide">⚠️ Lower the pistol out of the zone, then <button id="wBg">Set empty background</button></div>
 <div id="warnUp" class="warn hide">⚠️ <span id="wUpTxt"></span> <button id="wUp">Upload all now</button></div>
 <div class="tabs">
@@ -111,7 +112,7 @@
   </details>
 </div>
 
-<div class="dark" id="dark">tap to show</div>
+<div class="dark" id="dark"><div style="text-align:center">tap to show<br><button id="btnStopDark" class="danger" style="margin-top:14px;background:#1a0606;border-color:#5a1a1a;color:#a04040">■ Stop recording</button></div></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>

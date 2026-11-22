@@ -112,6 +112,7 @@ function renderStatus() {
   $('#btnCrop').textContent = 'Record: ' + (s.crop ? 'crop around zone' : 'full frame'); $('#btnCrop').className = s.crop ? 'on' : '';
   drawZone(s.zone);
   renderDark();
+  $('#btnStopTop').classList.toggle('hide', s.mode !== 'rec');
   $('#warnBg').classList.toggle('hide', !(s.needBg && s.mode !== 'rec'));
   const upOff = !s.upload && (s.onPhone || 0) > 0;
   $('#warnUp').classList.toggle('hide', !upOff);
@@ -223,9 +224,15 @@ function renderRaises() {
     if (selected && r.raise === selected.raise && r.session === selected.session) d.className = 'sel';
     const st = cam && cam.clips ? cam.clips.find((x) => x.s === r.session && x.r === r.raise) : null;
     d.innerHTML = `<span>#${r.raise} · ${r.dur_s}s · ${r.guess === 'shot' ? 'shot?' : 'no shot?'}</span><span>${callText(r.call)}</span>` +
-      (st ? (st.up ? '<span>☁️</span>' : `<button class="upBtn">☁️ ${st.mb} MB</button>`) : '');
+      (st ? `<span class="clipBtns">${st.up ? '<span>☁️</span>' : `<button class="upBtn">☁️ ${st.mb} MB</button>`}<button class="delBtn danger">🗑</button></span>` : '');
     d.onclick = () => { selected = r; renderRaises(); };
     const ub = d.querySelector('.upBtn');
+    const db = d.querySelector('.delBtn');
+    if (db) db.onclick = (ev) => {
+      ev.stopPropagation();
+      if (!confirm(`Delete raise ${r.raise}'s video from the iPhone?${st.up ? ' (The uploaded copy stays in the cloud.)' : ' It has NOT been uploaded.'}`)) return;
+      send({ t: 'delete_clip', session: r.session, raise: r.raise }); log(`deleting raise ${r.raise} video`);
+    };
     if (ub) ub.onclick = (ev) => { ev.stopPropagation(); ub.disabled = true; ub.textContent = '…'; send({ t: 'upload_clip', session: r.session, raise: r.raise }); log(`uploading raise ${r.raise}`); };
     el.appendChild(d);
   }
@@ -417,3 +424,7 @@ $('#matchBar').onclick = () => { if (match && match.phase === 'done') { match = 
 setInterval(tickMatch, 500);
 tickMatch();
 renderCardDue();
+
+function stopRec(ev) { if (ev) ev.stopPropagation(); send({ t: 'stop' }); log('stop recording sent'); }
+$('#btnStopTop').onclick = stopRec;
+$('#btnStopDark').onclick = stopRec;
