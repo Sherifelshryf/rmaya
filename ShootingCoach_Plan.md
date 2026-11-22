@@ -211,3 +211,26 @@ All tables have `user_id` with RLS.
 - **Auto hole detection** on the card photo by Claude Code, with me only confirming.
 - **Match simulation**: 60 shots / 75 min with timing and sighters.
 - **Hold timer cue** (optional, off by default): gentle signal if a hold goes past my chosen limit.
+
+## 15. Research notes (Nov 2026)
+
+**ISSF Pistol Rules, Edition 2025, effective 1 Jan 2026 (10m Air Pistol):**
+- 8.7.1 Stand free, pistol held and fired with one hand, wrist visibly free of support.
+- 8.4.1.1 Grip may not touch beyond the hand; no glue/resin (chalk/talc/magnesium OK); no compressible materials; **no bracelets, wristwatches or wristbands on the pistol hand/arm** (Galaxy Watch stays on the left wrist).
+- 8.4.1.2 Open sights only; no fibre-optic/reflective sights; **no device that signals the athlete when to fire** (any app cue is training-only); corrective/tinted glasses allowed but nothing attached to the pistol.
+- 8.12 Max 1500 g, trigger min 500 g (tested barrel vertical, weight lifted clear, max 3 attempts; random checks right after the last qualification series), measuring box 420 × 200 × 50 mm, one pellet only, ported barrels allowed.
+- 8.11 Qualification 60 shots: **75 min with electronic targets, 90 min on paper**; 15 min preparation + sighting with unlimited sighters; on paper 1 shot per competition target, 4 sighting targets.
+- 8.4.4 Lead/soft pellets only; the jury may sample ammunition. 8.5 Low shoes below the ankle bone, sole flexibility standard.
+- Not in this document (General Technical Rules, section 6): finals procedure, electronic devices/coaching on the line. Not verified yet.
+
+**Research (Mon-López et al., PLoS One 2022, one elite shooter, 360 SCATT shots):**
+- Strongest score predictor: **cleanness of triggering** = distance between the aim point over the last second and the shot (r ≈ −0.42). Mean 14.5 mm for 8s, 8.2 mm for 9s, 5.6 mm for 10s.
+- Aim accuracy in the last second mattered moderately (r ≈ 0.27); hold stability weakly (r ≈ 0.13); **time on target (mean 8.6 s) did not correlate with score**.
+- Implication for this app: the main metric is **movement in the last ~0.25–1 s and at the break** (pre-shot movement / shot jolt), not general wobble or hold time.
+
+**Coaching articles (NRA Shooting Sports USA):** jerk, buck, heel and flinch are all forms of anticipation; warning signs appear early, so abort instead of forcing the shot; write down the shot process and check it every shot; follow-through = keep all fundamentals through and after the break, finger stays on the trigger as it resets.
+
+**Changes this suggests:**
+- Make "release cleanness" the headline metric in analysis.
+- Match-simulation mode: 60 shots in 75 or 90 min, 15 min prep with unlimited sighters, 1 shot per card option.
+- Track aborted raises carefully (aborting on warning signs is good, not bad).
