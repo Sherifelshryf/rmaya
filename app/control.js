@@ -112,7 +112,13 @@ function renderStatus() {
   $('#btnCrop').textContent = 'Record: ' + (s.crop ? 'crop around zone' : 'full frame'); $('#btnCrop').className = s.crop ? 'on' : '';
   drawZone(s.zone);
   renderDark();
+  $('#warnBg').classList.toggle('hide', !(s.needBg && s.mode !== 'rec'));
+  const upOff = !s.upload && s.pending > 0;
+  $('#warnUp').classList.toggle('hide', !upOff);
+  if (upOff) $('#wUpTxt').textContent = `${s.pending} videos are only on the iPhone (Upload videos is OFF).`;
 }
+$('#wBg').onclick = () => { send({ t: 'bg' }); log('empty background requested'); };
+$('#wUp').onclick = () => { send({ t: 'upload', on: true }); log('uploads turned on'); };
 
 function renderDark() {
   const aiming = cam && cam.mode === 'rec';

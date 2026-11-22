@@ -89,3 +89,5 @@ body.matching .grid3 button { height: min(23vw, 11.5vh, 110px); }
 .cePickGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .cePickGrid button { padding: 14px 0; font-size: 17px; }
 .cePickGrid button.used { color: var(--dim); }
+.warn { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--warn); color: var(--warn); border-radius: 10px; font-size: 14px; background: #2a1f05; }
+.warn button { padding: 6px 10px; font-size: 14px; margin-left: 4px; border-color: var(--warn); color: var(--warn); }

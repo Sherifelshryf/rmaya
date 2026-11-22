@@ -111,6 +111,9 @@ const PW = 48, PH = 36;
 const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH;
 const pctx = pc.getContext('2d', { willReadFrequently: true });
 let bg = null, prev = null, onCount = 0, offMs = 0, lastT = 0, lastShotT = -1e9;
+// The empty-zone reference is only taken on request (camera start, or 'Set empty background'),
+// never right after drawing the zone: the shooter usually draws it with the pistol up.
+let bgRequest = true, needBg = true;
 let cur = { p: 0, m: 0, a: -100 };
 
 function measure() {
@@ -123,7 +126,8 @@ function measure() {
   for (let i = 0; i < n; i++) { const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; g[i] = v; mean += v; }
   mean /= n;
   for (let i = 0; i < n; i++) g[i] -= mean;  // remove overall brightness (light flicker)
-  if (!bg) bg = g.slice();
+  if (!bg && bgRequest) { bg = g.slice(); bgRequest = false; needBg = false; log('empty background set'); }
+  if (!bg) { prev = g; return { p: 0, m: 0, g, noBg: true }; }
   let p = 0, m = 0;
   for (let i = 0; i < n; i++) { p += Math.abs(g[i] - bg[i]); if (prev) m += Math.abs(g[i] - prev[i]); }
   prev = g;
@@ -147,7 +151,8 @@ function frameLoop() {
     if (r) {
       cur = { p: r.p, m: r.m, a };
       const presOff = S.presOn * 0.6;
-      if (S.mode === 'idle') {
+      if (r.noBg) { /* waiting for 'Set empty background' */ }
+      else if (S.mode === 'idle') {
         if (r.p < presOff) for (let i = 0; i < bg.length; i++) bg[i] = bg[i] * 0.97 + r.g[i] * 0.03;
         onCount = S.auto && r.p > S.presOn ? onCount + 1 : 0;
         if (onCount >= 4) startRaise('auto');
@@ -164,7 +169,11 @@ function frameLoop() {
           offMs = r.p < presOff ? offMs + dt : 0;
           if (offMs > 600) stopRaise('lowered');
         }
-        if (t > 45000) stopRaise('timeout');
+        if (t > 45000) {
+          stopRaise('timeout');
+          // 45 s in the zone = the reference picture is wrong (stuck). Ask for a new one.
+          bg = null; needBg = true; log('recording got stuck: lower the pistol and set the empty background again');
+        }
       }
       drawOverlay();
       updateBars();
@@ -181,7 +190,7 @@ function updateBars() {
   const aPct = (db) => Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
   $('#barA').style.width = aPct(cur.a) + '%';
   $('#thrA').style.left = aPct(S.audThr) + '%';
-  $('#pMode').textContent = S.mode === 'rec' ? '● REC ' + ((performance.now() - R.t0) / 1000).toFixed(1) + 's' : S.mode;
+  $('#pMode').textContent = needBg && S.mode !== 'rec' ? 'set empty background!' : S.mode === 'rec' ? '● REC ' + ((performance.now() - R.t0) / 1000).toFixed(1) + 's' : S.mode;
   $('#pMode').className = 'pill ' + (S.mode === 'rec' ? 'rec' : '');
   $('#pRaise').textContent = `raise ${S.raise} · card ${S.card}`;
 }
@@ -210,7 +219,7 @@ ov.addEventListener('pointerup', () => { if (dragStart) setZone(S.zone, true); d
 function setZone(z, final) {
   const c = (v) => Math.max(0, Math.min(1, v));
   S.zone = { x: c(z.x), y: c(z.y), w: Math.max(0.03, c(z.w)), h: Math.max(0.03, c(z.h)) };
-  if (final) { ls.set('zone', S.zone); bg = null; prev = null; log('zone set'); }
+  if (final) { ls.set('zone', S.zone); bg = null; prev = null; needBg = true; log('zone set: lower the pistol, then Set empty background'); }
 }
 
 // ---------- recording ----------
@@ -359,7 +368,7 @@ $('#btnClean').onclick = async () => {
 };
 
 // ---------- buttons ----------
-$('#btnBg').onclick = () => { bg = null; prev = null; log('background reset'); };
+$('#btnBg').onclick = () => { bg = null; prev = null; bgRequest = true; };
 function setAuto(on) { S.auto = on; $('#btnAuto').textContent = 'Auto: ' + (on ? 'ON' : 'OFF'); $('#btnAuto').className = on ? 'on' : ''; }
 $('#btnAuto').onclick = () => setAuto(!S.auto);
 function manualRec(on) {
@@ -387,7 +396,7 @@ function onMsg(m) {
       if (m.presOn != null) { S.presOn = m.presOn; ls.set('presOn', m.presOn); }
       if (m.audThr != null) { S.audThr = m.audThr; ls.set('audThr', m.audThr); }
       break;
-    case 'bg': bg = null; prev = null; log('background reset (remote)'); break;
+    case 'bg': bg = null; prev = null; bgRequest = true; break;
     case 'auto': setAuto(!!m.on); break;
     case 'rec': manualRec(!!m.on); break;
     case 'dark': setDark(!!m.on); break;
@@ -417,7 +426,7 @@ function sendStatus() {
     t: 'status', session: S.session, mode: S.mode, raise: S.raise, card: S.card,
     recS: S.mode === 'rec' && R ? +((performance.now() - R.t0) / 1000).toFixed(1) : 0,
     p: +cur.p.toFixed(1), a: +cur.a.toFixed(1), presOn: S.presOn, audThr: S.audThr, zone: S.zone,
-    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live, crop: S.crop, phase: S.phase,
+    auto: S.auto, upload: S.upload, pending: pendingCount, live: S.live, crop: S.crop, phase: S.phase, needBg,
     cam: settings.width ? `${settings.width}x${settings.height}@${Math.round(settings.frameRate || 0)}` : 'off',
   });
 }
